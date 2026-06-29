@@ -7,9 +7,8 @@ export type AuthenticatedRequest = Request & {
 
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
-  const token = authHeader?.replace("Bearer ", "");
-
-  if (!token) {
+  const [bearer, token] = authHeader?.split(" ") ?? [];
+  if (!token || bearer !== "Bearer") {
     return res.status(401).json({ error: "Missing bearer token" });
   }
 
@@ -24,7 +23,11 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
 
 export function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   // Seeded security issue: incorrect condition can allow non-admin users through.
-  if (!req.user?.role === "admin") {
+
+  if(!req.user) {
+    return res.status(401).json({ error: "Authentication required" });
+  }
+  if (req.user?.role !== "admin") {
     return res.status(403).json({ error: "Admin access required" });
   }
 
