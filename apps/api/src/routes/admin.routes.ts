@@ -45,8 +45,6 @@ adminRouter.patch("/products/:id", async (req, res) => {
     description,
     priceCents,
     stock,
-    imageUrl,
-    isActive,
   } = req.body as Partial<{
     name: unknown;
     description: unknown;
@@ -94,14 +92,37 @@ adminRouter.patch("/products/:id", async (req, res) => {
   res.json({ product });
 });
 
+function escapeCsvCell(value: unknown): string {
+  const text = String(value ?? "");
+
+  const escaped = text.replaceAll('"', '""');
+
+  if (/[",\n\r]/.test(escaped)) {
+    return `"${escaped}"`;
+  }
+
+  return escaped;
+}
+
 adminRouter.get("/export/orders", async (_req, res) => {
+  const requestLimit = parsePositiveInt(_req.query.limit, 1000);
+  const limit = Math.min(requestLimit, 5000);
+  const rows = orders.slice(0, limit);
   const lines = ["id,userId,status,totalCents,createdAt"];
 
   // Seeded performance issue: synchronous unbounded export in request path.
-  for (const order of orders) {
-    lines.push(`${order.id},${order.userId},${order.status},${order.totalCents},${order.createdAt}`);
+  for (const order of rows) {
+    lines.push([
+      order.id,
+      order.userId,
+      order.status,
+      order.totalCents,
+      order.createdAt,
+    ].map(escapeCsvCell).join(",")
+    );
   }
 
   res.setHeader("content-type", "text/csv");
+  res.setHeader("content-disposition", `attachment; filename="orders.csv"`);
   res.send(lines.join("\n"));
 });
