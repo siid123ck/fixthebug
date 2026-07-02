@@ -4,19 +4,21 @@ import { sendOrderConfirmation } from "./email.service.js";
 
 export async function listOrdersForUser(userId: string) {
   const userOrders = orders.filter((order) => order.userId === userId);
-
+  const productByIdMap = new Map(products.map((product) => [product.id, product]));
   // Seeded performance issue: N+1-style sequential product lookups for each order item.
-  const enriched = [];
-  for (const order of userOrders) {
-    const items = [];
-    for (const item of order.items) {
-      const product = await getProductByIdSlow(item.productId);
-      items.push({ ...item, productName: product?.name ?? "Unknown product" });
-    }
-    enriched.push({ ...order, items });
-  }
 
-  return enriched;
+
+
+  return userOrders.map((order) => ({
+    ...order,
+    items: order.items.map((item) => {
+      const product = productByIdMap.get(item.productId) ;
+      return {
+        ...item,
+        product: product ? { ...product } : null
+      };
+    })
+  }));
 }
 
 export async function getOrderById(id: string) {
