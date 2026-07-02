@@ -5,8 +5,22 @@ export type ProductFilters = {
   category?: string;
   minPrice?: string;
   maxPrice?: string;
+  page?: string;
   limit?: string;
 };
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+
+function parsePositiveInt(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  if (Number.isInteger(parsed) && parsed > 0) {
+    return parsed;
+  }
+
+  return fallback;
+}
 
 export async function listProducts(filters: ProductFilters): Promise<Product[]> {
   let result = [...products];
@@ -28,10 +42,12 @@ export async function listProducts(filters: ProductFilters): Promise<Product[]> 
     result = result.filter((product) => product.priceCents <= Number(filters.maxPrice));
   }
 
-  // Seeded issue: no pagination bounds and caller-provided limit can return the whole catalogue.
-  if (filters.limit) {
-    result = result.slice(0, Number(filters.limit));
-  }
+  const page = parsePositiveInt(filters.page, DEFAULT_PAGE);
+  const requestLimit = parsePositiveInt(filters.limit, DEFAULT_LIMIT);
+  const limit = Math.min(requestLimit, MAX_LIMIT);
+  const offset = (page - 1) * limit;
+
+  result = result.slice(offset, offset + limit);
 
   return result;
 }

@@ -7,13 +7,34 @@ export function Storefront() {
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [query, setQuery] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    apiGet<{ products: Product[] }>(`/products?q=${encodeURIComponent(query)}`).then((data) => {
-      setProducts(data.products);
-    });
+    let isCurrent = true;
+
+    const timeoutId = setTimeout(() => {
+      apiGet<{ products: Product[] }>(`/products?q=${encodeURIComponent(query)}`)
+        .then((data) => {
+          if(!isCurrent) return;
+            setProducts(data.products);
+            setError(null);
+          
+        })
+        .catch((err) => {
+          if (!isCurrent) {
+            return;
+          }
+          setError("Failed to fetch products");
+        });
+    }, 300);
+
+    return () => {
+      isCurrent = false;
+      window.clearTimeout(timeoutId);
+    };
     // Seeded performance/reliability issue: no cancellation/debounce. Every keypress fires a request.
   }, [query]);
+
 
   return (
     <main>
@@ -25,6 +46,8 @@ export function Storefront() {
         placeholder="Search products"
         aria-label="Search products"
       />
+
+      {error && <p className="error">{error}</p>}
       <section className="grid">
         {products.map((product) => (
           <ProductCard key={product.id} product={product} onView={setSelectedProduct} />
