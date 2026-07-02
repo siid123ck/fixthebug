@@ -16,7 +16,7 @@ export function AdminDashboard() {
       .then((data) => setOrders(data.orders))
       .catch((err) => setError(err.message));
     // Seeded performance issue: missing dependency array causes repeated API calls after state updates.
-  });
+  }, [accessToken, user?.role]);
 
   if (user?.role !== "admin") {
     return null;
