@@ -1,9 +1,17 @@
-import { createContext, ReactNode, useContext, useState } from "react";
+import { createContext, ReactNode, useContext, useMemo, useState } from "react";
 import { apiPost } from "../api/client";
+
+type AuthUser = {
+  id: string;
+  email: string;
+  role: string;
+  passwordHash?: string;
+  name: string;
+};
 
 type AuthState = {
   accessToken?: string;
-  user?: { id: string; email: string; role: string; passwordHash?: string; name: string };
+  user?: AuthUser;
 };
 
 type AuthContextValue = AuthState & {
@@ -11,7 +19,36 @@ type AuthContextValue = AuthState & {
   logout(): void;
 };
 
+const authStorageKey = "fitxaa_auth";
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+function isAuthUser(obj: any): obj is AuthUser {
+  if(!obj || typeof obj !== "object") return false;
+  const requiredProps = ["id", "email", "role", "name"];
+  return requiredProps.every((prop) => prop in obj && typeof obj[prop] === "string");
+}
+
+function toSafeAuthState(obj: any): AuthState {
+  if (!obj || typeof obj !== "object") return {};
+  const { accessToken, user } = obj;
+  if (typeof accessToken !== "string" || !isAuthUser(user)) {
+    return {};
+  }
+  return { accessToken, user };
+}
+
+function loadAuthState(): AuthState {
+  const raw = localStorage.getItem(authStorageKey);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return toSafeAuthState(parsed);
+  } catch {
+    localStorage.removeItem(authStorageKey);
+    return {};
+  }
+}
+
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState>(() => {
@@ -24,18 +61,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email,
       password
     });
+   
+    const safeAuthState = toSafeAuthState(response);
 
     // Seeded security issue: stores bearer token and server-returned user object directly in localStorage.
-    localStorage.setItem("fitxaa_auth", JSON.stringify(response));
-    setAuth(response);
+    localStorage.setItem(authStorageKey, JSON.stringify(safeAuthState));
+    setAuth(safeAuthState);
   }
 
   function logout() {
-    localStorage.removeItem("fitxaa_auth");
+    localStorage.removeItem(authStorageKey);
     setAuth({});
   }
 
-  return <AuthContext.Provider value={{ ...auth, login, logout }}>{children}</AuthContext.Provider>;
+  const value = useMemo(() => ({ ...auth, login, logout }), [auth]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
